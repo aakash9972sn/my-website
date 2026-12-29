@@ -59,6 +59,17 @@ try {
       await page.waitForTimeout(500);
 
       await page.screenshot({path:`standalone-preview-${width}.png`});
+      // Verify composed event delegation inside an existing open shadow dialog,
+      // without sending a chat prompt or calling the AI provider.
+      await page.locator('aakash-assistant .launcher').click();
+      await page.locator('aakash-assistant dialog[open]').waitFor();
+      await page.waitForTimeout(400);
+      await page.locator('aakash-assistant .clear').click();
+      await page.locator('aakash-assistant .crystal-burst').waitFor({state:'attached'});
+      await page.waitForTimeout(400);
+      await page.locator('aakash-assistant .close').click();
+      await page.locator('aakash-assistant dialog[open]').waitFor({state:'hidden'});
+      await page.waitForTimeout(400);
       // Reduced motion suppresses decorative bursts, preserving native click.
       await page.emulateMedia({reducedMotion:'reduce'});
       await reducedMotionControl.click();

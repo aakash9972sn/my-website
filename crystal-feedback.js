@@ -5,8 +5,9 @@
   const angles = [-155, -110, -65, -20, 35, 85, 145, 190];
   const active = new Set();
   document.addEventListener('click', (event) => {
-    if (reduced.matches || event.button !== 0 || !(event.target instanceof Element)) return;
-    const control = event.target.closest(selector);
+    if (reduced.matches || event.button !== 0) return;
+    // Composed paths include controls in open shadow-root assistant widgets.
+    const control = event.composedPath().find(node => node instanceof Element && node.matches(selector));
     if (!control || control.matches(':disabled') || control.closest('[aria-disabled="true"], [inert]')) return;
     const rect = control.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -18,8 +19,24 @@
     burst.setAttribute('aria-hidden', 'true');
     burst.style.left = x + 'px';
     burst.style.top = y + 'px';
-    // A real dialog sits above the document. Keep feedback in that top layer.
-    (control.closest('dialog[open]') || document.body).append(burst);
+    // Native dialogs are in the top layer. Shadow dialogs also need the
+    // isolated decorative rules, which do not restyle any existing widget.
+    const dialog = control.closest('dialog[open]');
+    const root = dialog?.getRootNode();
+    if (root instanceof ShadowRoot && !root.querySelector('style[data-crystal]')) {
+      const style = document.createElement('style');
+      style.dataset.crystal = '';
+      style.textContent = `
+        .crystal-burst{position:fixed;z-index:2147483647;width:0;height:0;pointer-events:none;overflow:visible}
+        .crystal-burst::before{content:"";position:absolute;inset:-12px;border:2px solid #b9d2ff;border-radius:50%;animation:crystal-ring 340ms ease-out both}
+        .crystal-burst i{position:absolute;width:var(--size);height:calc(var(--size)*1.7);clip-path:polygon(0 0,100% 26%,30% 100%);background:linear-gradient(145deg,#b9d2ff,#ffffffbf 40%,#a5d7ff 68%,transparent);animation:crystal-fly 340ms cubic-bezier(.12,.72,.3,1) both}
+        @keyframes crystal-fly{from{opacity:1;transform:translate(-50%,-50%) rotate(0) scale(.5)}to{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--spin)) scale(2.4)}}
+        @keyframes crystal-ring{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(4)}}
+        @media(prefers-reduced-motion:reduce){.crystal-burst{display:none!important}}
+      `;
+      root.append(style);
+    }
+    (dialog || document.body).append(burst);
     active.add(burst);
     if (active.size > 4) { const old = active.values().next().value; old.remove(); active.delete(old); }
     for (const [i, angle] of angles.entries()) {
